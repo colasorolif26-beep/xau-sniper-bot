@@ -1,26 +1,25 @@
 """
 XAUUSD SNIPER TELEGRAM BOT — Rolif Colaso
-Fixed: multiple Telegram API endpoints + retry logic
+Relays TradingView webhook alerts to Telegram, with retry logic.
 """
 import os, logging, threading, time
 from datetime import datetime, timezone
 from flask import Flask, request, jsonify
 import requests
 
-BOT_TOKEN   = os.getenv("TELEGRAM_BOT_TOKEN",  "8934180662:AAFW-wqfZW93vzWCcjyBynE-fZt_RydEk0M")
-CHAT_ID     = os.getenv("TELEGRAM_CHAT_ID",    "5852405216")
-WEBHOOK_KEY = os.getenv("WEBHOOK_SECRET_KEY",  "xau_sniper_rolif_2024")
+BOT_TOKEN   = os.getenv("TELEGRAM_BOT_TOKEN")
+CHAT_ID     = os.getenv("TELEGRAM_CHAT_ID")
+WEBHOOK_KEY = os.getenv("WEBHOOK_SECRET_KEY")
 PORT        = int(os.getenv("PORT", 5000))
+
+if not BOT_TOKEN or not CHAT_ID or not WEBHOOK_KEY:
+    raise RuntimeError(
+        "TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID and WEBHOOK_SECRET_KEY must be set as environment variables"
+    )
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger(__name__)
 app = Flask(__name__)
-
-# Multiple API endpoints to try (handles Render network restrictions)
-TG_ENDPOINTS = [
-    f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-    f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
-]
 
 def send_telegram(text, chat_id=CHAT_ID, retries=3):
     """Send with retry logic across multiple attempts."""
@@ -178,7 +177,8 @@ def poll_commands():
             log.error(f"Poll error: {e}")
         time.sleep(1)
 
+threading.Thread(target=poll_commands, daemon=True).start()
+
 if __name__ == "__main__":
-    threading.Thread(target=poll_commands, daemon=True).start()
     log.info(f"Webhook: http://0.0.0.0:{PORT}/webhook/{WEBHOOK_KEY}")
     app.run(host="0.0.0.0", port=PORT, debug=False)
