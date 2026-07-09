@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.env
+venv/
+last_signal_id.txt
