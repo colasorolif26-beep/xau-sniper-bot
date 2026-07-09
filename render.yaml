@@ -3,7 +3,9 @@ services:
     name: xau-sniper-bot
     env: python
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn -w 2 -b 0.0.0.0:$PORT bot:app
+    # Single worker: the latest signal is kept in memory, so every request
+    # (webhook + VPS poller) must hit the same process. Threads handle concurrency.
+    startCommand: gunicorn -w 1 --threads 4 -b 0.0.0.0:$PORT bot:app
     envVars:
       - key: TELEGRAM_BOT_TOKEN
         value: 8934180662:AAFW-wqfZW93vzWCcjyBynE-fZt_RydEk0M

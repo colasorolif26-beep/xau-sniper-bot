@@ -16,6 +16,28 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 log = logging.getLogger(__name__)
 app = Flask(__name__)
 
+# ── Signal store for the MT5 VPS trader ─────────────────────────────
+# Requires a single gunicorn worker (see render.yaml) so every request
+# sees the same in-memory signal.
+SIGNAL_LOCK   = threading.Lock()
+LATEST_SIGNAL = None   # dict: {id, ts, action, price, tp, sl, ...}
+_SIGNAL_SEQ   = 0
+
+def store_signal(action, data):
+    global LATEST_SIGNAL, _SIGNAL_SEQ
+    with SIGNAL_LOCK:
+        _SIGNAL_SEQ += 1
+        LATEST_SIGNAL = {
+            "id":     _SIGNAL_SEQ,
+            "ts":     datetime.now(timezone.utc).isoformat(),
+            "action": action,
+            "price":  data.get("price"),
+            "tp":     data.get("tp"),
+            "sl":     data.get("sl"),
+            "reason": data.get("reason"),
+        }
+        return LATEST_SIGNAL
+
 # Multiple API endpoints to try (handles Render network restrictions)
 TG_ENDPOINTS = [
     f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
@@ -138,9 +160,20 @@ def webhook(secret):
     else:
         return jsonify({"error": f"Unknown action: {action}"}), 400
 
+    # Store first so the VPS trader gets the signal even if Telegram is down
+    sig = store_signal("CLOSE" if action == "EXIT" else action, data)
     ok = send_telegram(msg)
-    status_code = 200 if ok else 500
-    return jsonify({"status": "sent" if ok else "failed", "action": action}), status_code
+    return jsonify({"status": "stored", "signal_id": sig["id"],
+                    "telegram": "sent" if ok else "failed",
+                    "action": action}), 200
+
+@app.route("/signal/<secret>", methods=["GET"])
+def get_signal(secret):
+    """Polled by the MT5 VPS trader (vps_trader.py)."""
+    if secret != WEBHOOK_KEY:
+        return jsonify({"error": "Unauthorized"}), 401
+    with SIGNAL_LOCK:
+        return jsonify({"signal": LATEST_SIGNAL})
 
 @app.route("/health", methods=["GET"])
 def health():
@@ -178,7 +211,17 @@ def poll_commands():
             log.error(f"Poll error: {e}")
         time.sleep(1)
 
+# Start the Telegram command poller at import time so it also runs under
+# gunicorn on Render (the __main__ block never executes there).
+_POLL_STARTED = False
+def _start_poller():
+    global _POLL_STARTED
+    if not _POLL_STARTED and os.getenv("DISABLE_TG_POLLING") != "1":
+        _POLL_STARTED = True
+        threading.Thread(target=poll_commands, daemon=True).start()
+
+_start_poller()
+
 if __name__ == "__main__":
-    threading.Thread(target=poll_commands, daemon=True).start()
     log.info(f"Webhook: http://0.0.0.0:{PORT}/webhook/{WEBHOOK_KEY}")
     app.run(host="0.0.0.0", port=PORT, debug=False)
