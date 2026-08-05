@@ -4,8 +4,7 @@
 // own chart. TP/SL default to 30.0 / 10.0 price units to match bot.py's "+300 / -100 pips"
 // wording, where 1 pip = 0.1 on XAUUSD.
 //@version=5
-indicator("XAU Sniper Pro - SNR + BOS", shorttitle="XAU Sniper Pro", overlay=true,
-     max_lines_count=200, max_boxes_count=100, max_labels_count=200)
+indicator("XAU Sniper Pro - SNR + BOS", shorttitle="XAU Sniper Pro", overlay=true, max_lines_count=200, max_boxes_count=100, max_labels_count=200)
 
 // ── Inputs ──────────────────────────────────────────────────────────
 grpTrend = "Trend Filter"
@@ -13,15 +12,15 @@ emaLength = input.int(200, "EMA Length", group=grpTrend)
 hmaLength = input.int(50, "HMA Length", group=grpTrend)
 
 grpAdx = "Trend Strength (ADX)"
-adxLength    = input.int(20, "ADX/DI Length", group=grpAdx)
+adxLength = input.int(20, "ADX/DI Length", group=grpAdx)
 adxThreshold = input.float(25, "Min ADX for Signal", group=grpAdx)
 
 grpStruct = "Structure (SNR + BOS)"
-pivotLen     = input.int(3, "Swing Pivot Lookback", group=grpStruct)
-maxLevels    = input.int(6, "Max SNR Levels Shown", group=grpStruct)
-atrLength    = input.int(8, "ATR Length", group=grpStruct)
+pivotLen = input.int(3, "Swing Pivot Lookback", group=grpStruct)
+maxLevels = input.int(6, "Max SNR Levels Shown", group=grpStruct)
+atrLength = input.int(8, "ATR Length", group=grpStruct)
 sweepAtrMult = input.float(0.5, "Sweep Wick Size (x ATR)", group=grpStruct)
-obLookback   = input.int(3, "Order Block Search Bars", group=grpStruct)
+obLookback = input.int(3, "Order Block Search Bars", group=grpStruct)
 armExpiryBars = input.int(20, "Sweep Valid For (bars)", group=grpStruct)
 
 grpTrade = "Sniper Entry"
@@ -33,12 +32,12 @@ webhookAlerts = input.bool(true, "Format alert() messages for bot webhook", grou
 
 // ── Trend filter: EMA200 + HMA50 ─────────────────────────────────────
 ema200 = ta.ema(close, emaLength)
-hma50  = ta.hma(close, hmaLength)
+hma50 = ta.hma(close, hmaLength)
 bullTrend = close > ema200 and hma50 > hma50[1]
 bearTrend = close < ema200 and hma50 < hma50[1]
 
 plot(ema200, "EMA 200", color=color.new(color.blue, 40))
-plot(hma50,  "HMA 50",  color=color.new(color.orange, 40))
+plot(hma50, "HMA 50", color=color.new(color.orange, 40))
 
 // ── ADX / DMI trend strength ─────────────────────────────────────────
 [diPlus, diMinus, adxVal] = ta.dmi(adxLength, adxLength)
@@ -52,16 +51,15 @@ ph = ta.pivothigh(high, pivotLen, pivotLen)
 pl = ta.pivotlow(low, pivotLen, pivotLen)
 
 var float lastSwingHigh = na
-var float lastSwingLow  = na
+var float lastSwingLow = na
 
-var array<line>  snrLines  = array.new_line()
+var array<line> snrLines = array.new_line()
 var array<label> snrLabels = array.new_label()
 
 addSnrLevel(levelPrice, isHigh) =>
     col = isHigh ? color.new(color.red, 30) : color.new(color.green, 30)
     ln = line.new(bar_index, levelPrice, bar_index + 1, levelPrice, extend=extend.right, color=col)
-    lb = label.new(bar_index, levelPrice, str.tostring(levelPrice, format.mintick),
-         style=label.style_label_left, color=color.new(color.black, 100), textcolor=col, size=size.tiny)
+    lb = label.new(bar_index, levelPrice, str.tostring(levelPrice, format.mintick), style=label.style_label_left, color=color.new(color.black, 100), textcolor=col, size=size.tiny)
     array.push(snrLines, ln)
     array.push(snrLabels, lb)
     if array.size(snrLines) > maxLevels
@@ -77,19 +75,17 @@ if not na(pl)
     addSnrLevel(pl, false)
 
 // ── Liquidity sweeps ──────────────────────────────────────────────────
-bullSweep = not na(lastSwingLow)  and low  < (lastSwingLow  - sweepAtrMult * atrVal) and close > lastSwingLow
+bullSweep = not na(lastSwingLow) and low < (lastSwingLow - sweepAtrMult * atrVal) and close > lastSwingLow
 bearSweep = not na(lastSwingHigh) and high > (lastSwingHigh + sweepAtrMult * atrVal) and close < lastSwingHigh
 
 if bullSweep
-    label.new(bar_index, low, "Sweep (low)", style=label.style_label_up,
-         color=color.new(color.purple, 70), textcolor=color.purple, size=size.small)
+    label.new(bar_index, low, "Sweep (low)", style=label.style_label_up, color=color.new(color.purple, 70), textcolor=color.purple, size=size.small)
 if bearSweep
-    label.new(bar_index, high, "Sweep (high)", style=label.style_label_down,
-         color=color.new(color.purple, 70), textcolor=color.purple, size=size.small)
+    label.new(bar_index, high, "Sweep (high)", style=label.style_label_down, color=color.new(color.purple, 70), textcolor=color.purple, size=size.small)
 
 // ── Break of structure ────────────────────────────────────────────────
 bullBOS = not na(lastSwingHigh) and ta.crossover(close, lastSwingHigh)
-bearBOS = not na(lastSwingLow)  and ta.crossunder(close, lastSwingLow)
+bearBOS = not na(lastSwingLow) and ta.crossunder(close, lastSwingLow)
 
 // ── Order blocks: last opposite candle before the BOS ────────────────
 findOB(wantBearishCandle) =>
@@ -113,26 +109,22 @@ if bullBOS
     if obIdx != -1
         obBarIdx = bar_index - obIdx
         box.delete(bullObBox)
-        bullObBox := box.new(obBarIdx, high[obIdx], bar_index + 10, low[obIdx],
-             border_color=color.teal, bgcolor=color.new(color.teal, 80), extend=extend.right)
-        label.new(obBarIdx, high[obIdx], "Bullish OB", style=label.style_label_down,
-             color=color.new(color.black, 100), textcolor=color.teal, size=size.small)
+        bullObBox := box.new(obBarIdx, high[obIdx], bar_index + 10, low[obIdx], border_color=color.teal, bgcolor=color.new(color.teal, 80), extend=extend.right)
+        label.new(obBarIdx, high[obIdx], "Bullish OB", style=label.style_label_down, color=color.new(color.black, 100), textcolor=color.teal, size=size.small)
 
 if bearBOS
     obIdx = findOB(false)
     if obIdx != -1
         obBarIdx = bar_index - obIdx
         box.delete(bearObBox)
-        bearObBox := box.new(obBarIdx, high[obIdx], bar_index + 10, low[obIdx],
-             border_color=color.maroon, bgcolor=color.new(color.maroon, 80), extend=extend.right)
-        label.new(obBarIdx, low[obIdx], "Bearish OB", style=label.style_label_up,
-             color=color.new(color.black, 100), textcolor=color.maroon, size=size.small)
+        bearObBox := box.new(obBarIdx, high[obIdx], bar_index + 10, low[obIdx], border_color=color.maroon, bgcolor=color.new(color.maroon, 80), extend=extend.right)
+        label.new(obBarIdx, low[obIdx], "Bearish OB", style=label.style_label_up, color=color.new(color.black, 100), textcolor=color.maroon, size=size.small)
 
 // ── Arm sniper setup on a sweep, trigger on the following BOS ─────────
-var bool bullArmed    = false
-var bool bearArmed    = false
-var int  bullArmedBar = na
-var int  bearArmedBar = na
+var bool bullArmed = false
+var bool bearArmed = false
+var int bullArmedBar = na
+var int bearArmedBar = na
 
 if bullSweep
     bullArmed := true
@@ -145,7 +137,7 @@ if bullArmed and (bar_index - bullArmedBar) > armExpiryBars
 if bearArmed and (bar_index - bearArmedBar) > armExpiryBars
     bearArmed := false
 
-sniperLong  = bullArmed and bullBOS and bullTrend and adxOk
+sniperLong = bullArmed and bullBOS and bullTrend and adxOk
 sniperShort = bearArmed and bearBOS and bearTrend and adxOk
 
 if sniperLong
@@ -156,43 +148,31 @@ if sniperShort
 // ── Draw sniper signal + R-multiple target, fire webhook alert ───────
 if sniperLong
     entry = close
-    sl    = entry - slPoints
-    tp    = entry + tpPoints
+    sl = entry - slPoints
+    tp = entry + tpPoints
     strength = math.round(math.min(adxVal * 2, 100))
-    label.new(bar_index, low, "SNIPER LONG\nEntry " + str.tostring(entry, format.mintick) +
-         "\nSL " + str.tostring(sl, format.mintick) + "\nTP " + str.tostring(tp, format.mintick),
-         style=label.style_label_up, color=color.new(color.green, 20), textcolor=color.white, size=size.small)
+    label.new(bar_index, low, "SNIPER LONG\nEntry " + str.tostring(entry, format.mintick) + "\nSL " + str.tostring(sl, format.mintick) + "\nTP " + str.tostring(tp, format.mintick), style=label.style_label_up, color=color.new(color.green, 20), textcolor=color.white, size=size.small)
     line.new(bar_index, tp, bar_index + 15, tp, color=color.green, style=line.style_dashed)
-    label.new(bar_index + 15, tp, "R x3", style=label.style_label_left,
-         color=color.new(color.black, 100), textcolor=color.green, size=size.tiny)
+    label.new(bar_index + 15, tp, "R x3", style=label.style_label_left, color=color.new(color.black, 100), textcolor=color.green, size=size.tiny)
     if webhookAlerts
-        payload = '{"action":"BUY","price":"' + str.tostring(entry, format.mintick) +
-             '","tp":"' + str.tostring(tp, format.mintick) + '","sl":"' + str.tostring(sl, format.mintick) +
-             '","adx":"' + str.tostring(adxVal, "#.#") + '","strength":"' + str.tostring(strength) +
-             '","sweep":"Bull Sweep Confirmed"}'
+        payload = '{"action":"BUY","price":"' + str.tostring(entry, format.mintick) + '","tp":"' + str.tostring(tp, format.mintick) + '","sl":"' + str.tostring(sl, format.mintick) + '","adx":"' + str.tostring(adxVal, "#.#") + '","strength":"' + str.tostring(strength) + '","sweep":"Bull Sweep Confirmed"}'
         alert(payload, alert.freq_once_per_bar_close)
     else
         alert("SNIPER LONG @ " + str.tostring(entry, format.mintick), alert.freq_once_per_bar_close)
 
 if sniperShort
     entry = close
-    sl    = entry + slPoints
-    tp    = entry - tpPoints
+    sl = entry + slPoints
+    tp = entry - tpPoints
     strength = math.round(math.min(adxVal * 2, 100))
-    label.new(bar_index, high, "SNIPER SHORT\nEntry " + str.tostring(entry, format.mintick) +
-         "\nSL " + str.tostring(sl, format.mintick) + "\nTP " + str.tostring(tp, format.mintick),
-         style=label.style_label_down, color=color.new(color.red, 20), textcolor=color.white, size=size.small)
+    label.new(bar_index, high, "SNIPER SHORT\nEntry " + str.tostring(entry, format.mintick) + "\nSL " + str.tostring(sl, format.mintick) + "\nTP " + str.tostring(tp, format.mintick), style=label.style_label_down, color=color.new(color.red, 20), textcolor=color.white, size=size.small)
     line.new(bar_index, tp, bar_index + 15, tp, color=color.red, style=line.style_dashed)
-    label.new(bar_index + 15, tp, "R x3", style=label.style_label_left,
-         color=color.new(color.black, 100), textcolor=color.red, size=size.tiny)
+    label.new(bar_index + 15, tp, "R x3", style=label.style_label_left, color=color.new(color.black, 100), textcolor=color.red, size=size.tiny)
     if webhookAlerts
-        payload = '{"action":"SELL","price":"' + str.tostring(entry, format.mintick) +
-             '","tp":"' + str.tostring(tp, format.mintick) + '","sl":"' + str.tostring(sl, format.mintick) +
-             '","adx":"' + str.tostring(adxVal, "#.#") + '","strength":"' + str.tostring(strength) +
-             '","sweep":"Bear Sweep Confirmed"}'
+        payload = '{"action":"SELL","price":"' + str.tostring(entry, format.mintick) + '","tp":"' + str.tostring(tp, format.mintick) + '","sl":"' + str.tostring(sl, format.mintick) + '","adx":"' + str.tostring(adxVal, "#.#") + '","strength":"' + str.tostring(strength) + '","sweep":"Bear Sweep Confirmed"}'
         alert(payload, alert.freq_once_per_bar_close)
     else
         alert("SNIPER SHORT @ " + str.tostring(entry, format.mintick), alert.freq_once_per_bar_close)
 
-alertcondition(sniperLong,  title="Sniper Long",  message="XAU Sniper LONG signal")
+alertcondition(sniperLong, title="Sniper Long", message="XAU Sniper LONG signal")
 alertcondition(sniperShort, title="Sniper Short", message="XAU Sniper SHORT signal")
