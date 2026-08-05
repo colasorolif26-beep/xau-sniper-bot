@@ -1,0 +1,44 @@
+//@version=5
+indicator("XAU Sniper - Previous Day High/Low Zones", shorttitle="PDH/PDL Zones", overlay=true, max_boxes_count=20, max_labels_count=20, max_lines_count=20)
+
+// ── Inputs ──────────────────────────────────────────────────────────
+zoneTicks   = input.int(30, "Zone Thickness (ticks)", minval=0, tooltip="Padding added above PDH / below PDL so the zone absorbs wick noise instead of being a single line")
+extendRight = input.bool(true, "Extend Zones to Current Bar")
+showLabels  = input.bool(true, "Show Price Labels")
+keepHistory = input.bool(false, "Keep Previous Days' Zones", tooltip="If off, only today's PDH/PDL zone is shown and prior zones are removed each new day")
+
+pdhFill   = input.color(color.new(color.red, 85),   "PDH Zone Fill")
+pdlFill   = input.color(color.new(color.green, 85), "PDL Zone Fill")
+pdhBorder = input.color(color.red,   "PDH Border")
+pdlBorder = input.color(color.green, "PDL Border")
+
+// ── Previous day's high/low ─────────────────────────────────────────
+[prevHigh, prevLow] = request.security(syminfo.tickerid, "1D", [high[1], low[1]], lookahead=barmerge.lookahead_off)
+
+offset = zoneTicks * syminfo.mintick
+newDay = ta.change(time("D"))
+
+var box pdhZone = na
+var box pdlZone = na
+
+if newDay
+    if not keepHistory
+        box.delete(pdhZone)
+        box.delete(pdlZone)
+
+    ext = extendRight ? extend.right : extend.none
+    pdhZone := box.new(bar_index, prevHigh + offset, bar_index, prevHigh - offset,
+         border_color=pdhBorder, bgcolor=pdhFill, extend=ext)
+    pdlZone := box.new(bar_index, prevLow + offset, bar_index, prevLow - offset,
+         border_color=pdlBorder, bgcolor=pdlFill, extend=ext)
+
+    if showLabels
+        label.new(bar_index, prevHigh, "PDH " + str.tostring(prevHigh, format.mintick),
+             style=label.style_label_down, color=color.new(color.black, 100), textcolor=pdhBorder, size=size.small)
+        label.new(bar_index, prevLow, "PDL " + str.tostring(prevLow, format.mintick),
+             style=label.style_label_up, color=color.new(color.black, 100), textcolor=pdlBorder, size=size.small)
+
+// keep the box's right edge pinned to the latest bar when not using extend.right
+if not extendRight and not na(pdhZone)
+    box.set_right(pdhZone, bar_index)
+    box.set_right(pdlZone, bar_index)
