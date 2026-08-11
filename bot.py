@@ -7,13 +7,20 @@ from datetime import datetime, timezone
 from flask import Flask, request, jsonify
 import requests
 
-BOT_TOKEN   = os.getenv("TELEGRAM_BOT_TOKEN",  "8934180662:AAFW-wqfZW93vzWCcjyBynE-fZt_RydEk0M")
-CHAT_ID     = os.getenv("TELEGRAM_CHAT_ID",    "5852405216")
-WEBHOOK_KEY = os.getenv("WEBHOOK_SECRET_KEY",  "xau_sniper_rolif_2024")
+BOT_TOKEN   = os.getenv("TELEGRAM_BOT_TOKEN")
+CHAT_ID     = os.getenv("TELEGRAM_CHAT_ID")
+WEBHOOK_KEY = os.getenv("WEBHOOK_SECRET_KEY")
 PORT        = int(os.getenv("PORT", 5000))
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 log = logging.getLogger(__name__)
+
+if not BOT_TOKEN or not CHAT_ID or not WEBHOOK_KEY:
+    raise RuntimeError(
+        "Missing required env vars: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, WEBHOOK_SECRET_KEY "
+        "must all be set (e.g. in the Render dashboard, not in render.yaml)."
+    )
+
 app = Flask(__name__)
 
 # Multiple API endpoints to try (handles Render network restrictions)
